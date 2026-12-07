@@ -3,6 +3,7 @@
 This reference records the API contracts behind test expectations, how coverage is measured, and which boundaries need installed-environment verification.
 Unit expectations come from the supported API contracts and the repository's stated behavior, rather than copying an action's implementation into its expected result.
 The reviewed references describe Zotero 10.0.1, Actions & Tags 2.6.2, toolkit 5.2.0, and Better Notes 3.3.3, with note sections reviewed against Better Notes 3.3.5.
+The collection menu was reviewed against Actions & Tags 2.6.2 and Zotero 10.0.8.
 They are sources for the test doubles, not a claim that these installed versions have passed an end-to-end run.
 
 Repository-specific expectations include citation-key/title/item-key fallback, parent-attachment deduplication, HTML escaping, and keeping bridge requests separate from menu clipboard behavior.
@@ -23,9 +24,10 @@ These contracts govern URI scope, item hierarchy, and collection selection:
 
 | Boundary | Source-backed contract | Local assertion |
 | --- | --- | --- |
-| Selection and PDF URIs | Zotero's [`SelectExtension` and `OpenExtension`](https://github.com/zotero/zotero/blob/10.0.1/chrome/content/zotero/ZoteroProtocolHandler.mjs) use `library` for personal items, external group IDs for group URLs, and a one-based PDF `page` parameter. | Exact personal/group/collection URIs and page-zero to page-one conversion are asserted independently. |
+| Selection and PDF URIs | Zotero's [`SelectExtension` and `OpenExtension`](https://github.com/zotero/zotero/blob/10.0.1/chrome/content/zotero/ZoteroProtocolHandler.mjs) use `library` for personal items, external group IDs for group URLs, and a one-based PDF `page` parameter. `SelectExtension` also selects a collection or saved search itself at `collections/<key>` or `searches/<key>`. | Exact personal/group/collection-scoped item URIs, collection and saved-search URIs, and page-zero to page-one conversion are asserted independently. |
 | Item hierarchy | [`getTopLevel`](https://github.com/zotero/zotero/blob/10.0.1/chrome/content/zotero/xpcom/data/items.js) follows [`topLevelItem`](https://github.com/zotero/zotero/blob/10.0.1/chrome/content/zotero/xpcom/data/item.js) recursively and deduplicates. | The fake resolves the complete parent chain. PDF annotations and standalone PDFs use the correct top-level label. |
 | Collection selection | [`ZoteroPane`](https://github.com/zotero/zotero/blob/10.0.1/chrome/content/zotero/zoteroPane.js) exposes plural collection getters. | Mixed collection/search selections keep library scope; exactly one selected collection may scope a link. |
+| Collection menu | A&T's [`triggerMenuCommand`](https://github.com/windingwind/zotero-actions-tags/blob/v2.6.2/src/modules/menu.ts) passes only the first selected collection, with every item of the selected collections, then dispatches once per item. [Zotero](https://github.com/zotero/zotero/blob/10.0.8/chrome/content/zotero/zoteroPane.js) builds that menu for every collection-tree row; for rows other than collections, A&T passes every item of their library without a collection. [Collection-tree rows](https://github.com/zotero/zotero/blob/10.0.8/chrome/content/zotero/xpcom/collectionTreeRow.js) expose their type and object. No argument names the menu that made the call. | Menu calls with a collection, or with items other than the library's item selection, link the selected collection-tree rows, including empty collections. Selections with a row that has no link of its own, and per-item calls, copy nothing. A non-collection row whose library items are all selected in the item list cannot be told from the item menu, and copies item links. |
 
 ## Transport and display
 

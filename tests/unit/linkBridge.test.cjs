@@ -25,6 +25,66 @@ test('explicit collections and group IDs resolve without switching the active li
     assert.equal(group.links[0].label, 'Smith26');
 });
 
+test('collection and saved-search requests link each target itself with metadata, without UI access', async () => {
+    const env = await start();
+    env.Zotero.getActiveZoteroPane = () => assert.fail('UI selection read by agent');
+    const result = await env.request({ action: 'copySelectionLink', library: { type: 'user' },
+        searchKeys: ['SEARCH01'], collectionKeys: ['COLL0001', 'COLL0000', 'COLL0001'] });
+    assert.equal(result.status, 200);
+    assert.deepEqual(result.links, [
+        { uri: 'zotero://select/library/collections/COLL0001', label: 'Top & <A> / Child', collectionKey: 'COLL0001',
+            html: '<a href="zotero://select/library/collections/COLL0001">Top &amp; &lt;A&gt; / Child</a>' },
+        { uri: 'zotero://select/library/collections/COLL0000', label: 'Top & <A>', collectionKey: 'COLL0000',
+            html: '<a href="zotero://select/library/collections/COLL0000">Top &amp; &lt;A&gt;</a>' },
+        { uri: 'zotero://select/library/searches/SEARCH01', label: 'Recent & <B>', searchKey: 'SEARCH01',
+            html: '<a href="zotero://select/library/searches/SEARCH01">Recent &amp; &lt;B&gt;</a>' },
+    ]);
+    assert.deepEqual(env.calls.map(([key, args]) => [key, [...args.itemIDs], args.collectionID]),
+        [['copySelectionLink', [], 20], ['copySelectionLink', [], 19], ['copySelectionLink', [], undefined]]);
+    assert.deepEqual(env.copied, []);
+    assert.equal(env.Zotero.ActionLinkBridge.active, null);
+});
+
+test('collection and saved-search requests reject mixed, malformed or missing targets and unconfirmed results', async () => {
+    const env = await start();
+    const request = { action: 'copySelectionLink', library: { type: 'user' }, collectionKeys: ['COLL0001'] };
+    for (const [data, code] of [[{ ...request, itemKeys: ['ITEM0001'] }, 'INVALID_REQUEST'],
+        [{ ...request, collectionKey: 'COLL0001' }, 'INVALID_REQUEST'], [{ ...request, action: 'copyNoteLink' }, 'INVALID_REQUEST'],
+        [{ ...request, collectionKeys: [] }, 'INVALID_COLLECTION'], [{ ...request, collectionKeys: 'COLL0001' }, 'INVALID_COLLECTION'],
+        [{ ...request, collectionKeys: ['bad'] }, 'INVALID_COLLECTION'], [{ ...request, searchKeys: [] }, 'INVALID_SEARCH']]) {
+        const result = await env.request(data);
+        assert.equal(result.status, 400); assert.equal(result.error.code, code);
+    }
+    assert.equal((await env.request({ ...request, collectionKeys: ['COLL0001', 'MISSING1'] })).error.code,
+        'COLLECTION_NOT_FOUND');
+    assert.equal((await env.request({ ...request, searchKeys: ['MISSING1'] })).error.code, 'SEARCH_NOT_FOUND');
+    env.search.deleted = true;
+    assert.equal((await env.request({ ...request, searchKeys: ['SEARCH01'] })).status, 404);
+    env.search.deleted = false;
+    env.collection.deleted = true;
+    assert.equal((await env.request(request)).status, 404);
+    env.collection.deleted = false;
+    assert.deepEqual(env.calls, []);
+    const manager = env.Zotero.ActionsTags.api.actionManager;
+    const original = manager.dispatchActionByKey;
+    // An old selection action returns without a result when no items are passed.
+    manager.dispatchActionByKey = async () => {};
+    assert.equal((await env.request(request)).error.code, 'MISSING_RESULT');
+    const link = { uri: 'x', label: 'x', html: 'x' };
+    for (const [data, links, collection] of [[request, [link], env.collection],
+        [request, [{ ...link, collectionKey: 'COLL0000' }], env.collection],
+        [request, [{ ...link, collectionKey: 'COLL0001' }, link], env.collection],
+        [{ ...request, collectionKeys: undefined, searchKeys: ['SEARCH01'] }, [{ ...link, collectionKey: 'SEARCH01' }], null]]) {
+        manager.dispatchActionByKey = async key => {
+            env.Zotero.ActionLinkBridge.capture(key, null, [], collection, 'unknown').complete(links);
+        };
+        const result = await env.request(data);
+        assert.equal(result.status, 500); assert.equal(result.error.code, 'INVALID_RESULT');
+    }
+    manager.dispatchActionByKey = original;
+    assert.equal((await env.request(request)).status, 200);
+});
+
 test('annotation and note links preserve page, parent labels, escaping, and per-item API arguments', async () => {
     const env = await start();
     const annotation = await env.request({ ...selection, action: 'copyAnnotationLink', itemKeys: ['ANN00001'] });

@@ -35,6 +35,16 @@ async function runTrial() {
         await collection.saveTx();
         item.addToCollection(collection.id);
         await item.saveTx();
+        const child = new Zotero.Collection();
+        child.libraryID = item.libraryID;
+        child.name = 'Child <&>';
+        child.parentID = collection.id;
+        await child.saveTx();
+        const search = new Zotero.Search();
+        search.libraryID = item.libraryID;
+        search.name = 'Search <&>';
+        search.addCondition('title', 'contains', 'Bridge fixture');
+        await search.saveTx();
         const note = new Zotero.Item('note');
         note.libraryID = item.libraryID;
         note.parentID = item.id;
@@ -71,6 +81,18 @@ async function runTrial() {
         check(selected.data.links[0].label === 'Bridge fixture < & >' && selected.data.links[0].html.includes('&lt; &amp; &gt;'), 'raw title and escaped HTML returned');
         const scoped = await request({ ...selection, collectionKey: collection.key });
         check(scoped.status === 200 && scoped.data.links[0].uri.includes(`/collections/${collection.key}/`), 'explicit collection resolved');
+        const collected = await request({ action: 'copySelectionLink', library: { type: 'user' },
+            collectionKeys: [child.key, collection.key], searchKeys: [search.key] });
+        const [childLink, parentLink, searchLink] = collected.data.links || [];
+        check(collected.status === 200 && collected.data.links.length === 3
+            && childLink.uri === `zotero://select/library/collections/${child.key}` && childLink.collectionKey === child.key
+            && childLink.label === 'Bridge fixture / Child <&>' && childLink.html.includes('Bridge fixture / Child &lt;&amp;&gt;')
+            && parentLink.uri === `zotero://select/library/collections/${collection.key}` && parentLink.label === 'Bridge fixture'
+            && searchLink.uri === `zotero://select/library/searches/${search.key}` && searchLink.searchKey === search.key
+            && searchLink.label === 'Search <&>',
+            'real collection and saved-search links return their labels and keys');
+        const mixed = await request({ ...selection, collectionKeys: [collection.key] });
+        check(mixed.status === 400 && mixed.data.error.code === 'INVALID_REQUEST', 'collection links reject item keys');
         const annotated = await request({ ...selection, action: 'copyAnnotationLink', itemKeys: [annotation.key] });
         check(annotated.status === 200 && annotated.data.links[0].uri === `zotero://open-pdf/library/items/${pdf.key}?page=3&annotation=${annotation.key}`, 'real PDF annotation key and page returned');
         const defaultPreview = annotated.data.links[0];

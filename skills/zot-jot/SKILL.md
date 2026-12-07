@@ -1,12 +1,12 @@
 ---
 name: zot-jot
-description: Generate links to Zotero items, PDF annotations, and Better Notes notes through the Actions & Tags Agent Link Bridge when those links are needed. Also use for bridge setup checks and link-request failures. Library searches, metadata edits, and acquisition are outside this skill.
+description: Generate links to Zotero items, collections, saved searches, PDF annotations, and Better Notes notes through the Actions & Tags Agent Link Bridge when those links are needed. Also use for bridge setup checks and link-request failures. Library searches, metadata edits, and acquisition are outside this skill.
 license: CC-BY-4.0. Copyright 2025-2026 Advanced Additive Manufacturing Systems Laboratory, Sungkyunkwan University. See https://creativecommons.org/licenses/by/4.0/
 ---
 
 # Zotero &mdash; Jump, Open, Trace
 
-This workflow obtains item, PDF annotation, and Better Notes links through the installed copylink actions without changing the clipboard or UI selection.
+This workflow obtains item, collection, saved-search, PDF annotation, and Better Notes links through the installed copylink actions without changing the clipboard or UI selection.
 It covers target and connection discovery, requests, result validation, and failure handling.
 Respect the user's library scope and citation policy; this skill does not choose a default library or impose a citation style on formal deliverables.
 
@@ -23,6 +23,7 @@ Resolve identifiers and the matching Zotero profile before requesting links:
    | Requested link | Action |
    | --- | --- |
    | Item selection link | `copySelectionLink` |
+   | Collection or saved-search link | `copySelectionLink` with `collectionKeys` or `searchKeys` |
    | PDF annotation link | `copyAnnotationLink` |
    | Better Notes note link | `copyNoteLink` |
 
@@ -44,6 +45,7 @@ Then request and validate links as follows:
 1. Specify the library explicitly.
    A web group ID is not Zotero's internal library ID.
    For selection links, include `collectionKey` when the task identifies a relevant collection and the requested items belong to it; do not infer collection scope from the UI selection.
+   For a link to a collection or saved search itself, send its key in `collectionKeys` or `searchKeys` instead of `itemKeys`.
 1. For a requested annotation passage, use `wordRanges` keyed by annotation key.
    Compute zero-based, end-exclusive word indices from the same annotation text, following the API's whitespace rule; omit `end` for the rest of the annotation.
    Do not estimate indices or calculate them from a different or normalized PDF transcription.
@@ -57,7 +59,8 @@ Then request and validate links as follows:
    Keep requests sequential and inspect both the HTTP result and response body.
    A batch is all-or-error, with no partial links or request queue.
 1. For explicit prefixes or sections, verify each returned `itemKey` and `prefix` or `section` against the requested key and trimmed text.
-   Missing or mismatched metadata does not confirm prefix or section support.
+   For collection and saved-search links, verify each returned `collectionKey` or `searchKey` against the requested keys.
+   Missing or mismatched metadata does not confirm prefix, section, collection, or saved-search support.
 1. For explicit annotation ranges, verify the returned `itemKey` and applied `wordRange` against each request before using the link.
    An omitted `end` must resolve to `totalWords`.
    HTTP 200 is insufficient because old bridges can ignore range fields; missing or mismatched metadata must not be presented as the requested passage.
@@ -75,6 +78,7 @@ Then request and validate links as follows:
 
 Use the API reference to distinguish connection, authentication, scope, target, range, section, dependency, and busy errors.
 Report unsupported ranges, prefixes, or sections, or invalid applied metadata, rather than silently falling back to the default annotation preview or a whole-note link.
+Likewise report unsupported collection or saved-search links rather than substituting item links.
 
 A timeout does not cancel the running action; wait before retrying, and retry only after the relevant condition changes or a busy request finishes.
 Do not repeatedly probe a missing or disabled bridge, or expand a link request into installation or open-ended diagnosis.

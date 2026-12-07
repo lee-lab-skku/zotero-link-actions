@@ -1,6 +1,6 @@
 # Zotero link actions
 
-Zotero link actions copy links to library items, PDF annotations, and Better Notes notes from Zotero's menus.
+Zotero link actions copy links to library items, collections, saved searches, PDF annotations, and Better Notes notes from Zotero's menus.
 They run as JavaScript actions in the [Actions & Tags](https://github.com/windingwind/zotero-actions-tags) plugin.
 Agent Link Bridge serves the same links to local scripts and agents, and the bundled zot-jot skill guides agents through requesting and validating them.
 
@@ -34,12 +34,16 @@ Each copylink action adds a menu command that copies a labeled link:
 
 | Action | Menu | Copied link |
 | --- | --- | --- |
-| Copy Selection Link | Item menu and PDF reader | A `zotero://select` link labeled with the citation key, title, or item key. |
+| Copy Selection Link | Item menu, PDF reader, and collection menu | A `zotero://select` link labeled with the citation key, title, or item key, or a collection or saved-search link. |
 | Copy Annotation Link | PDF reader annotation menu | A `zotero://open-pdf` link with the annotation key, page, and annotation preview. |
 | Copy Note Link | Item menu for notes | A Better Notes `zotero://note` link labeled with the note title, or its key when untitled, and, when available, the parent item's citation key. |
 
 Copy Selection Link supports standalone attachments and avoids duplicate links when both a parent and its attachments are selected.
 In the library tab, it preserves a single selected collection when the item belongs to it; multiple or mixed collection and search selections use library-level links.
+
+From the collection menu, it links each selected collection or saved search itself.
+A collection's label gives its path from the top-level collection, such as `Projects / Kinetics`, and a saved search's label is its name.
+When the selection includes another row, such as a library, Unfiled Items, or the trash, which has no link of its own, it copies nothing.
 
 Annotation previews show the first eight whitespace-separated words, preserving the spaces and line breaks between them.
 They include `...` only when words are omitted and display as `<preview> (<citation key, title, or item key>, p. <page>)`.
@@ -51,6 +55,7 @@ The page uses Zotero's annotation page label when available, otherwise the one-b
 Agent Link Bridge starts with Zotero and serves the copylink actions to authenticated local clients at `POST /action-links`.
 It returns the same links as the menu commands without changing the clipboard or UI selection.
 Bridge clients can also select [annotation word ranges](skills/zot-jot/references/api.md#annotation-word-ranges), add [annotation prefixes](skills/zot-jot/references/api.md#annotation-prefixes) with an automatic separator, or link a note at one of its [sections](skills/zot-jot/references/api.md#note-sections).
+They can also [link collections and saved searches](skills/zot-jot/references/api.md#collection-and-saved-search-links) themselves.
 
 [Agent link setup](docs/agent-links.md) covers profile authentication, client configuration, skill installation, and troubleshooting.
 The installable [zot-jot skill](skills/zot-jot/SKILL.md) guides agents through target selection, requests, result validation, and failures.

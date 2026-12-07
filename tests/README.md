@@ -54,3 +54,5 @@ Test in a disposable Zotero 10 profile with compatible Actions & Tags and option
 1. Verify authenticated bridge requests and returned links using the [disposable profile fixture](integration/zotero/README.md).
    Open returned URIs and check shared-library targets manually.
    With Better Notes, open a returned section link from the item pane and from a Better Notes tab, and check that it reaches its heading.
+1. From the collection menu, copy links for one and several collections and saved searches, including a subcollection and an empty collection, and open them.
+   Check that a selection with a library, Unfiled Items, or another row without a link of its own copies nothing.

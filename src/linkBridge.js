@@ -60,6 +60,7 @@ const bridge = {
             wordRange: context.wordRange,
             prefix: context.prefix,
             section: context.section,
+            tree: context.tree,
             complete: links => settle({ ok: true, links }),
             fail: (code, message) => settle(failure(code, message)),
         };
@@ -78,8 +79,18 @@ const bridge = {
 async function resolveRequest(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data) || !ACTIONS.has(data.action))
         throw new RequestError(400, 'INVALID_REQUEST', 'Specify a supported copylink action.');
-    if (!Array.isArray(data.itemKeys) || !data.itemKeys.length || !data.itemKeys.every(keyIsValid))
+    // A selection request links either items or collections and saved searches themselves.
+    const treeKeys = { collections: data.collectionKeys, searches: data.searchKeys };
+    if (treeKeys.collections !== undefined || treeKeys.searches !== undefined) {
+        if (data.action !== 'copySelectionLink' || data.itemKeys !== undefined || data.collectionKey !== undefined)
+            throw new RequestError(400, 'INVALID_REQUEST', 'collectionKeys and searchKeys replace itemKeys and collectionKey in selection link requests.');
+        for (const [keys, code, name] of [[treeKeys.collections, 'INVALID_COLLECTION', 'collectionKeys'],
+            [treeKeys.searches, 'INVALID_SEARCH', 'searchKeys']])
+            if (keys !== undefined && (!Array.isArray(keys) || !keys.length || !keys.every(keyIsValid)))
+                throw new RequestError(400, code, `${name} must contain Zotero keys.`);
+    } else if (!Array.isArray(data.itemKeys) || !data.itemKeys.length || !data.itemKeys.every(keyIsValid)) {
         throw new RequestError(400, 'INVALID_REQUEST', 'itemKeys must contain Zotero item keys.');
+    }
     const wordRanges = new Map();
     if (data.wordRanges !== undefined) {
         if (data.action !== 'copyAnnotationLink' || !data.wordRanges
@@ -136,22 +147,32 @@ async function resolveRequest(data) {
         if (!selectedCollection || selectedCollection.deleted)
             throw new RequestError(404, 'COLLECTION_NOT_FOUND', 'The collection does not exist in this library.');
     }
+    const trees = [];
+    for (const [kind, objects, code, name] of [['collections', Zotero.Collections, 'COLLECTION_NOT_FOUND', 'Collection'],
+        ['searches', Zotero.Searches, 'SEARCH_NOT_FOUND', 'Saved search']]) {
+        for (const key of new Set(treeKeys[kind] || [])) {
+            const target = objects.getByLibraryAndKey(libraryID, key);
+            if (!target || target.deleted)
+                throw new RequestError(404, code, `${name} ${key} does not exist in this library.`);
+            trees.push(Object.freeze({ kind, target }));
+        }
+    }
     const targets = [];
-    for (const key of new Set(data.itemKeys)) {
+    for (const key of new Set(data.itemKeys || [])) {
         const target = await Zotero.Items.getByLibraryAndKeyAsync(libraryID, key);
         if (!target || target.deleted)
             throw new RequestError(404, 'ITEM_NOT_FOUND', `Item ${key} does not exist in this library.`);
         targets.push(target);
     }
-    return { action: data.action, targets, selectedCollection, wordRanges, prefixes, sections };
+    return { action: data.action, targets, selectedCollection, trees, wordRanges, prefixes, sections };
 }
 
 async function dispatch(action, targets, selectedCollection, wordRange = null, prefix = undefined,
-    section = undefined) {
+    section = undefined, tree = null) {
     if (bridge.disposed || !enabled('linkBridge') || !enabled(action))
         throw new RequestError(503, 'ACTION_UNAVAILABLE', 'The bridge or requested action is disabled.');
     const context = {
-        action, ids: targets.map(target => target.id), wordRange, prefix, section,
+        action, ids: targets.map(target => target.id), wordRange, prefix, section, tree,
         collectionID: selectedCollection?.id || null, settled: false, result: null,
     };
     bridge.active = context;
@@ -190,6 +211,10 @@ async function dispatch(action, targets, selectedCollection, wordRange = null, p
                 || applied.end !== (wordRange ? (wordRange.end ?? applied.totalWords) : Math.min(8, applied.totalWords)))
                 throw new RequestError(500, 'INVALID_RESULT', 'The annotation action returned inconsistent word range metadata.');
         }
+        // Old selection actions return nothing without items; require the linked collection or search back.
+        if (tree && (result.links.length !== 1
+            || result.links[0][tree.kind === 'collections' ? 'collectionKey' : 'searchKey'] !== tree.target.key))
+            throw new RequestError(500, 'INVALID_RESULT', 'The selection action returned inconsistent collection or search metadata.');
         // Old note actions ignore sections, so require the applied section back before trusting the link.
         if (action === 'copyNoteLink' && section !== undefined && (result.links.length !== 1
             || result.links[0].itemKey !== targets[0].key || result.links[0].section !== section))
@@ -217,9 +242,14 @@ class Endpoint {
             return response(409, failure('BUSY', 'Another link request is running. Retry after it finishes.'));
         bridge.busy = true;
         try {
-            const { action, targets, selectedCollection, wordRanges, prefixes, sections } = await resolveRequest(request.data);
+            const { action, targets, selectedCollection, trees, wordRanges, prefixes, sections } = await resolveRequest(request.data);
             const links = [];
-            if (action === 'copySelectionLink') {
+            if (trees.length) {
+                // A&T passes a collection to the action, while a saved search reaches it only through the bridge.
+                for (const tree of trees)
+                    links.push(...await dispatch(action, [], tree.kind === 'collections' ? tree.target : null,
+                        null, undefined, undefined, tree));
+            } else if (action === 'copySelectionLink') {
                 links.push(...await dispatch(action, targets, selectedCollection));
             } else {
                 for (const target of targets)

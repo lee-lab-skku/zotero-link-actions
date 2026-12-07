@@ -24,6 +24,7 @@ The fixture checks these behaviors:
 - **Data and links**: Real item/collection/annotation objects, parent deduplication, returned links, and escaping.
 - **Annotation ranges**: Default and explicit word ranges with applied metadata.
 - **Note sections**: Validation of the `sections` field, and the missing-dependency response for a section request.
+- **Collection and saved-search links**: Labels and keys for a real collection, subcollection, and saved search, and rejection of mixed item and collection requests.
 - **HTTP and lifecycle**: Authenticated localhost requests, error responses, and bridge replacement/disposal.
 
 Better Notes is omitted from the current automated checks, so the missing-dependency response is checked for note and section requests.

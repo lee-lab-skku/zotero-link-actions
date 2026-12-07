@@ -26,6 +26,14 @@ test('HTTP client receives the endpoint JSON contract through a real socket with
     assert.equal(reply.status, 200);
     const result = await reply.json();
     assert.equal(result.links[0].uri, 'zotero://select/library/items/ITEM0001');
+    const collected = await request({ action: 'copySelectionLink', library: { type: 'user' },
+        collectionKeys: ['COLL0001'], searchKeys: ['SEARCH01'] });
+    assert.equal(collected.status, 200);
+    assert.deepEqual((await collected.json()).links, [{ uri: 'zotero://select/library/collections/COLL0001',
+        label: 'Top & <A> / Child', collectionKey: 'COLL0001',
+        html: '<a href="zotero://select/library/collections/COLL0001">Top &amp; &lt;A&gt; / Child</a>' },
+    { uri: 'zotero://select/library/searches/SEARCH01', label: 'Recent & <B>', searchKey: 'SEARCH01',
+        html: '<a href="zotero://select/library/searches/SEARCH01">Recent &amp; &lt;B&gt;</a>' }]);
     env.targets[2].annotationText = 'one two\n<three> four &five six seven eight nine';
     const annotation = { ...selection, action: 'copyAnnotationLink', itemKeys: ['ANN00001'],
         wordRanges: { ANN00001: { start: 2, end: 5 } } };

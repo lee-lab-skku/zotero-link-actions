@@ -17,6 +17,11 @@ Version `2.4.2` describes changes from that baseline, and each later version des
   The bridge returns the Better Notes link that opens the note at that heading.
   The heading is matched by its trimmed plain text and must occur exactly once in the note, or the batch fails.
   Section links require Better Notes and the updated bridge, note action, and `zot-jot` skill.
+- **Collection and saved-search links** from Copy Selection Link, which now appears in the collection menu.
+  It links each selected collection or saved search itself, and a collection's label gives its path from the top-level collection.
+  A selection with a library or another row without a link of its own copies nothing.
+  Agent Link Bridge requests name targets with `collectionKeys` and `searchKeys` in place of `itemKeys`, and responses return each `collectionKey` or `searchKey`.
+  These links require the updated bridge, selection action, and `zot-jot` skill.
 
 ## [4.0.0] &mdash; 2026-11-19
 

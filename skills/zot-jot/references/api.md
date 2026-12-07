@@ -1,7 +1,7 @@
 # Action link API
 
 The Agent Link Bridge exposes the three copylink actions through Zotero's existing local HTTP server.
-This reference defines requests, annotation word ranges and prefixes, note sections, responses, and failures.
+This reference defines requests, collection and saved-search links, annotation word ranges and prefixes, note sections, responses, and failures.
 Read it before constructing a request or diagnosing a response.
 The server must be enabled and the bridge and updated copylink actions must be enabled and loaded in the same profile.
 
@@ -33,15 +33,17 @@ The JSON body accepts these fields:
 | --- | --- |
 | `action` | `copySelectionLink`, `copyAnnotationLink`, or `copyNoteLink` only |
 | `library` | `{ "type": "group", "id": groupID }` or `{ "type": "user" }`; a group ID is not Zotero's internal library ID |
-| `itemKeys` | Nonempty array of eight-character uppercase Zotero item keys, all in the specified library; duplicate keys are removed |
+| `itemKeys` | Nonempty array of eight-character uppercase Zotero item keys, all in the specified library; duplicate keys are removed; omitted when `collectionKeys` or `searchKeys` is given |
 | `collectionKey` | Optional, only for `copySelectionLink`; an existing collection in that library |
+| `collectionKeys` | Optional, only for `copySelectionLink` and in place of `itemKeys` and `collectionKey`; a nonempty array of collection keys in that library, as defined in [Collection and saved-search links](#collection-and-saved-search-links) |
+| `searchKeys` | Optional, like `collectionKeys`, for saved searches in that library |
 | `wordRanges` | Optional, only for `copyAnnotationLink`; maps keys from `itemKeys` to `{ "start": integer, "end": optional integer }` as defined in [Annotation word ranges](#annotation-word-ranges) |
 | `prefixes` | Optional, only for `copyAnnotationLink`; maps keys from `itemKeys` to plain-text strings to prepend with an automatic separator |
 | `sections` | Optional, only for `copyNoteLink`; maps keys from `itemKeys` to heading text, as defined in [Note sections](#note-sections) |
 
 ### Target resolution
 
-A selection request runs once for the supplied items.
+A selection request runs once for the supplied items, and a collection or saved-search request runs once per target.
 Child attachment targets resolve to their parent and duplicate parent links are removed.
 With no `collectionKey`, links use the library path even if a collection is currently selected in the UI.
 With a collection key, only items belonging to that collection receive a collection path.
@@ -50,6 +52,42 @@ An annotation request requires PDF annotation keys and includes the attachment, 
 A note request requires note keys and a compatible Better Notes installation.
 Both run sequentially per item.
 Better BibTeX is optional; labels fall back to titles or keys.
+
+## Collection and saved-search links
+
+The `collectionKeys` and `searchKeys` fields link collections and saved searches themselves rather than items inside them.
+This topic defines the request, the labels, and the metadata that confirms each target.
+
+### Target fields and order
+
+Name the targets by key in place of `itemKeys`:
+
+```json
+{
+  "action": "copySelectionLink",
+  "library": { "type": "group", "id": 100 },
+  "collectionKeys": ["COLL0001", "COLL0002"],
+  "searchKeys": ["SRCH0001"]
+}
+```
+
+Each link selects its target in Zotero's library pane, as in `zotero://select/groups/100/collections/COLL0001` or `zotero://select/groups/100/searches/SRCH0001`.
+Links list the collections and then the saved searches, each in request order, and duplicate keys produce one link.
+A missing or deleted target fails the whole batch with `COLLECTION_NOT_FOUND` or `SEARCH_NOT_FOUND`.
+
+### Labels
+
+A collection's label gives its path from its top-level collection, separated by ` / `, such as `Projects / Kinetics`, so it shows where the collection sits.
+A saved search's label is its name.
+Zotero does not require unique names, and a name can contain ` / `, so a label describes its target without identifying it.
+The key in the URI identifies the target.
+
+### Applied target metadata
+
+Each returned link includes `collectionKey` or `searchKey`; verify it against the request before using the link.
+Old bridges reject a request without `itemKeys` as `INVALID_REQUEST`, and an old selection action returns no result, which the current bridge reports as `MISSING_RESULT`.
+The current bridge also rejects a result without the matching key with `INVALID_RESULT`.
+Import the updated bridge and selection action together and restart Zotero; update the separately installed skill as well.
 
 ## Annotation word ranges
 
@@ -268,6 +306,19 @@ Annotation options have these error codes:
 | `WORD_RANGE_OUT_OF_BOUNDS` | 422 | A structurally valid range exceeds the annotation word count, including an explicit range on empty text |
 | `INVALID_PREFIX` | 400 | Malformed maps, keys outside `itemKeys`, wrong-action use, or non-string values |
 | `INVALID_RESULT` | 500 | Includes missing or mismatched annotation keys, applied ranges, or prefixes |
+
+### Collection and saved-search errors
+
+Collections and saved searches have these error codes:
+
+| Code | HTTP status | Meaning |
+| --- | --- | --- |
+| `INVALID_REQUEST` | 400 | Includes `collectionKeys` or `searchKeys` with another action, `itemKeys`, or `collectionKey` |
+| `INVALID_COLLECTION` | 400 | A malformed `collectionKey` or `collectionKeys`, or `collectionKey` with another action |
+| `INVALID_SEARCH` | 400 | A malformed `searchKeys` |
+| `COLLECTION_NOT_FOUND` | 404 | A requested collection is missing or deleted in the specified library |
+| `SEARCH_NOT_FOUND` | 404 | A requested saved search is missing or deleted in the specified library |
+| `INVALID_RESULT` | 500 | Includes a missing or mismatched collection or saved-search key |
 
 ### Section errors
 

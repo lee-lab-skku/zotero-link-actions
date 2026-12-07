@@ -30,7 +30,10 @@ function environment() {
     const note = make(4, 'NOTE0001', 'note'); note.parentItem = parent;
     const groupItem = make(5, 'ITEM0001', 'regular', 24);
     const targets = [parent, pdf, annotation, note, groupItem];
-    const collection = { id: 20, key: 'COLL0001', libraryID: 7 };
+    const top = { id: 19, key: 'COLL0000', libraryID: 7, name: 'Top & <A>', parentID: false };
+    const collection = { id: 20, key: 'COLL0001', libraryID: 7, name: 'Child', parentID: 19 };
+    const collections = [top, collection];
+    const search = { id: 30, key: 'SEARCH01', libraryID: 7, name: 'Recent & <B>' };
     class ClipboardHelper {
         addText(text, type) { copied.push([type, text]); }
         copy() { copied.push('copy'); }
@@ -46,7 +49,11 @@ function environment() {
                 return item;
             }))],
         },
-        Collections: { getByLibraryAndKey: (id, key) => id === 7 && key === collection.key ? collection : false },
+        Collections: {
+            get: id => collections.find(entry => entry.id === id) || false,
+            getByLibraryAndKey: (id, key) => collections.find(entry => entry.libraryID === id && entry.key === key) || false,
+        },
+        Searches: { getByLibraryAndKey: (id, key) => id === search.libraryID && key === search.key ? search : false },
         getActiveZoteroPane: () => ({ getSelectedCollections: () => [collection], getCollectionTreeRows: () => [collection] }),
         getMainWindow: () => ({ Zotero_Tabs: { selectedType: 'library' } }),
         BetterNotes: { api: { convert: { note2link: target => 'zotero://note/u/' + target.key + '/' } } },
@@ -60,14 +67,15 @@ function environment() {
                 const item = targets.find(target => target.id === args.itemID) || null;
                 const items = (args.itemIDs || []).map(id => targets.find(target => target.id === id));
                 try {
-                    await run(key, env, { item, items, collection: args.collectionID ? collection : false,
+                    await run(key, env, { item, items,
+                        collection: collections.find(entry => entry.id === args.collectionID) || false,
                         triggerType: args.triggerType });
                 } catch (error) { errors.push(error); }
             },
         } } },
     };
     const env = { Zotero, Services: { uuid: { generateUUID: () => '{00112233-4455-6677-8899-aabbccddeeff}' } },
-        actions, targets, collection, copied, calls, errors, prefs, shutdown };
+        actions, targets, collection, collections, search, copied, calls, errors, prefs, shutdown };
     return env;
 }
 async function start() {
