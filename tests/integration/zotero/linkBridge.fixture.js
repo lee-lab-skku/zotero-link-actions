@@ -38,7 +38,7 @@ async function runTrial() {
         const note = new Zotero.Item('note');
         note.libraryID = item.libraryID;
         note.parentID = item.id;
-        note.setNote('<p>Fixture note &amp; title</p>');
+        note.setNote('<p>Fixture note &amp; title</p><h2>Methods &amp; data</h2><p>Section body</p>');
         await note.saveTx();
         const pdf = new Zotero.Item('attachment');
         pdf.libraryID = item.libraryID;
@@ -93,11 +93,28 @@ async function runTrial() {
         check((await request({ ...selection, itemKeys: ['ZZZZZZZZ'] })).status === 404, 'missing item rejected');
         check((await request({ ...selection, action: 'copyAnnotationLink' })).status === 422, 'invalid annotation target rejected');
         const noteResult = await request({ ...selection, action: 'copyNoteLink', itemKeys: [note.key] });
+        const sectionResult = await request({ ...selection, action: 'copyNoteLink', itemKeys: [note.key],
+            sections: { [note.key]: ' Methods & data ' } });
         if (Zotero.BetterNotes?.api) {
             check(noteResult.status === 200 && noteResult.data.links[0].uri.startsWith('zotero://note/'), 'real Better Notes conversion returned');
+            const sectionLink = sectionResult.data.links?.[0];
+            check(sectionResult.status === 200 && sectionLink.itemKey === note.key && sectionLink.section === 'Methods & data'
+                && sectionLink.uri.includes('section=Methods%20%26%20data') && sectionLink.label.startsWith('Methods & data — ')
+                && sectionLink.html.includes('Methods &amp; data — '),
+                'real Better Notes section link matches the heading text and returns applied metadata');
+            const missingSection = await request({ ...selection, action: 'copyNoteLink', itemKeys: [note.key],
+                sections: { [note.key]: 'Results' } });
+            check(missingSection.status === 422 && missingSection.data.error.code === 'SECTION_NOT_FOUND',
+                'real Better Notes section lookup rejects a missing heading');
         } else {
             check(noteResult.status === 422 && noteResult.data.error.code === 'BETTER_NOTES_UNAVAILABLE', 'missing optional Better Notes rejected');
+            check(sectionResult.status === 422 && sectionResult.data.error.code === 'BETTER_NOTES_UNAVAILABLE',
+                'section request without Better Notes rejected');
         }
+        const invalidSection = await request({ ...selection, action: 'copyNoteLink', itemKeys: [note.key],
+            sections: { [note.key]: '  ' } });
+        check(invalidSection.status === 400 && invalidSection.data.error.code === 'INVALID_SECTION',
+            'empty section rejected before dispatch');
         manager.updateAction({ ...manager.getActions('copySelectionLink'), enabled: false }, 'copySelectionLink');
         check((await request(selection)).status === 503, 'disabled action rejected');
         manager.updateAction(backup.actions.copySelectionLink, 'copySelectionLink');

@@ -23,9 +23,10 @@ The fixture checks these behaviors:
 - **Action loading**: Persisted action definitions and their actual startup event.
 - **Data and links**: Real item/collection/annotation objects, parent deduplication, returned links, and escaping.
 - **Annotation ranges**: Default and explicit word ranges with applied metadata.
+- **Note sections**: Validation of the `sections` field, and the missing-dependency response for a section request.
 - **HTTP and lifecycle**: Authenticated localhost requests, error responses, and bridge replacement/disposal.
 
-Better Notes is omitted from the current automated checks, so the missing-dependency response is checked.
+Better Notes is omitted from the current automated checks, so the missing-dependency response is checked for note and section requests.
 YAML import dialogs, clipboard behavior, reader UI, shared libraries, sync, and Better Notes conversion remain outside the current automated checks.
 
 ### Artifacts and failures
@@ -112,7 +113,7 @@ Close only the trial process if it stalls before writing its report.
 ### Results and cleanup
 
 The fixture never signs in, reads real profiles, or changes the clipboard.
-With Better Notes installed it tests actual note conversion; without it, it tests the missing-dependency response.
+With Better Notes installed it tests actual note conversion and a section link to a fixture heading; without it, it tests the missing-dependency response.
 Successful reports contain `ok: true` and the completed checks.
 Keep only the report when cleaning up; profile preferences contain the trial token.
 
