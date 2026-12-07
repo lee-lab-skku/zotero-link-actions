@@ -59,6 +59,7 @@ const bridge = {
         return {
             wordRange: context.wordRange,
             prefix: context.prefix,
+            section: context.section,
             complete: links => settle({ ok: true, links }),
             fail: (code, message) => settle(failure(code, message)),
         };
@@ -105,6 +106,17 @@ async function resolveRequest(data) {
             prefixes.set(key, prefix.trim());
         }
     }
+    const sections = new Map();
+    if (data.sections !== undefined) {
+        if (data.action !== 'copyNoteLink' || !data.sections
+            || typeof data.sections !== 'object' || Array.isArray(data.sections))
+            throw new RequestError(400, 'INVALID_SECTION', 'sections must map requested note keys to heading text.');
+        for (const [key, section] of Object.entries(data.sections)) {
+            if (!data.itemKeys.includes(key) || typeof section !== 'string' || !section.trim())
+                throw new RequestError(400, 'INVALID_SECTION', 'Each section must be nonempty heading text for a requested note key.');
+            sections.set(key, section.trim());
+        }
+    }
     let libraryID;
     if (data.library?.type === 'user' && data.library.id === undefined) {
         libraryID = Zotero.Libraries.userLibraryID;
@@ -131,14 +143,15 @@ async function resolveRequest(data) {
             throw new RequestError(404, 'ITEM_NOT_FOUND', `Item ${key} does not exist in this library.`);
         targets.push(target);
     }
-    return { action: data.action, targets, selectedCollection, wordRanges, prefixes };
+    return { action: data.action, targets, selectedCollection, wordRanges, prefixes, sections };
 }
 
-async function dispatch(action, targets, selectedCollection, wordRange = null, prefix = undefined) {
+async function dispatch(action, targets, selectedCollection, wordRange = null, prefix = undefined,
+    section = undefined) {
     if (bridge.disposed || !enabled('linkBridge') || !enabled(action))
         throw new RequestError(503, 'ACTION_UNAVAILABLE', 'The bridge or requested action is disabled.');
     const context = {
-        action, ids: targets.map(target => target.id), wordRange, prefix,
+        action, ids: targets.map(target => target.id), wordRange, prefix, section,
         collectionID: selectedCollection?.id || null, settled: false, result: null,
     };
     bridge.active = context;
@@ -177,6 +190,10 @@ async function dispatch(action, targets, selectedCollection, wordRange = null, p
                 || applied.end !== (wordRange ? (wordRange.end ?? applied.totalWords) : Math.min(8, applied.totalWords)))
                 throw new RequestError(500, 'INVALID_RESULT', 'The annotation action returned inconsistent word range metadata.');
         }
+        // Old note actions ignore sections, so require the applied section back before trusting the link.
+        if (action === 'copyNoteLink' && section !== undefined && (result.links.length !== 1
+            || result.links[0].itemKey !== targets[0].key || result.links[0].section !== section))
+            throw new RequestError(500, 'INVALID_RESULT', 'The note action returned inconsistent target or section metadata.');
         return result.links;
     } finally {
         if (bridge.active === context)
@@ -200,13 +217,14 @@ class Endpoint {
             return response(409, failure('BUSY', 'Another link request is running. Retry after it finishes.'));
         bridge.busy = true;
         try {
-            const { action, targets, selectedCollection, wordRanges, prefixes } = await resolveRequest(request.data);
+            const { action, targets, selectedCollection, wordRanges, prefixes, sections } = await resolveRequest(request.data);
             const links = [];
             if (action === 'copySelectionLink') {
                 links.push(...await dispatch(action, targets, selectedCollection));
             } else {
                 for (const target of targets)
-                    links.push(...await dispatch(action, [target], null, wordRanges.get(target.key), prefixes.get(target.key)));
+                    links.push(...await dispatch(action, [target], null, wordRanges.get(target.key),
+                        prefixes.get(target.key), sections.get(target.key)));
             }
             return response(200, { ok: true, links });
         } catch (error) {

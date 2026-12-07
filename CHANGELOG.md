@@ -11,6 +11,13 @@ Version `2.4.2` describes changes from that baseline, and each later version des
 
 ## [Unreleased]
 
+### Added
+
+- **Note section links** for Agent Link Bridge requests, through a heading per note for `copyNoteLink`, with applied section metadata in responses.
+  The bridge returns the Better Notes link that opens the note at that heading.
+  The heading is matched by its trimmed plain text and must occur exactly once in the note, or the batch fails.
+  Section links require Better Notes and the updated bridge, note action, and `zot-jot` skill.
+
 ## [4.0.0] &mdash; 2026-11-19
 
 ### Added

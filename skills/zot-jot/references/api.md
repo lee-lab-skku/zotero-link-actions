@@ -1,7 +1,7 @@
 # Action link API
 
 The Agent Link Bridge exposes the three copylink actions through Zotero's existing local HTTP server.
-This reference defines requests, annotation word ranges and prefixes, responses, and failures.
+This reference defines requests, annotation word ranges and prefixes, note sections, responses, and failures.
 Read it before constructing a request or diagnosing a response.
 The server must be enabled and the bridge and updated copylink actions must be enabled and loaded in the same profile.
 
@@ -37,6 +37,7 @@ The JSON body accepts these fields:
 | `collectionKey` | Optional, only for `copySelectionLink`; an existing collection in that library |
 | `wordRanges` | Optional, only for `copyAnnotationLink`; maps keys from `itemKeys` to `{ "start": integer, "end": optional integer }` as defined in [Annotation word ranges](#annotation-word-ranges) |
 | `prefixes` | Optional, only for `copyAnnotationLink`; maps keys from `itemKeys` to plain-text strings to prepend with an automatic separator |
+| `sections` | Optional, only for `copyNoteLink`; maps keys from `itemKeys` to heading text, as defined in [Note sections](#note-sections) |
 
 ### Target resolution
 
@@ -162,10 +163,53 @@ Verify that `itemKey` and `prefix` match the request before using the link.
 Old bridges may ignore `prefixes`; HTTP 200 without matching metadata does not confirm support.
 Import the updated bridge and annotation action together and restart Zotero; update the separately installed skill as well.
 
+## Note sections
+
+The `sections` field opens a note link at one of the note's headings, using Better Notes' section links.
+This topic defines heading matching, labels, and the metadata that confirms each section.
+
+### Section fields and matching
+
+Use `sections` to link notes at a heading each:
+
+```json
+{
+  "action": "copyNoteLink",
+  "library": { "type": "user" },
+  "itemKeys": ["NOTE0001", "NOTE0002"],
+  "sections": { "NOTE0001": "Color meanings" }
+}
+```
+
+Each value is the heading's plain text, as displayed, trimmed of surrounding whitespace before matching.
+Better Notes reads heading names with entities decoded and markup removed, so send `A & B`, not `A &amp; B`.
+It must equal exactly one heading of that note, also compared after trimming; case, punctuation and inner spacing count.
+
+A missing heading fails with `SECTION_NOT_FOUND` and a repeated one with `AMBIGUOUS_SECTION`.
+Better Notes would open the first matching heading, so a request cannot say which of the repeated headings it means.
+Keys absent from `sections` produce ordinary note links.
+
+The returned URI is Better Notes' own section link, such as `zotero://note/u/NOTE0001/?section=Color%20meanings`.
+Better Notes opens it in a note tab at that heading.
+Opened inside a Better Notes note tab or workspace window, it shows the heading in that workspace's side preview instead.
+Renaming the heading breaks the link's section, while the note itself still opens.
+
+The label puts the section before the note label with an automatic ` — ` separator, as in `Color meanings — _Annotations`.
+Like prefixes, the section text is escaped in `html`.
+
+### Applied section metadata
+
+For each explicitly requested section, the returned link includes `itemKey` and `section` containing the trimmed heading text.
+Verify both against the request before using the link.
+
+Old bridges ignore `sections` and return a plain note link, so HTTP 200 without matching metadata does not confirm support.
+The current bridge rejects a section result without matching metadata with `INVALID_RESULT`, which an old note action produces.
+Import the updated bridge and note action together and restart Zotero; update the separately installed skill as well.
+
 ## Response and failures
 
 The bridge returns structured success or error responses for a complete batch.
-This topic defines output fields, HTTP statuses, annotation errors, and recovery conditions.
+This topic defines output fields, HTTP statuses, annotation and section errors, and recovery conditions.
 
 ### Successful response
 
@@ -201,11 +245,11 @@ Errors have `{ "ok": false, "error": { "code": "…", "message": "…" } }`:
 
 | HTTP status | Meaning |
 | --- | --- |
-| 400 | Unsupported action or invalid request, library, collection scope, word range, or prefix |
+| 400 | Unsupported action or invalid request, library, collection scope, word range, prefix, or section |
 | 403 | Missing/incorrect token, or a browser Origin header |
 | 404 | Item or collection missing/deleted in the specified library |
 | 409 | Another request is running; retry after it finishes |
-| 422 | Copylink action rejected its target or word range, or its conversion failed |
+| 422 | Copylink action rejected its target, word range, or section, or its conversion failed |
 | 500 | Unexpected failure, malformed result, or old copylink script that does not report a result |
 | 503 | Bridge or requested action missing/disabled, or bridge replaced during a request |
 
@@ -225,9 +269,24 @@ Annotation options have these error codes:
 | `INVALID_PREFIX` | 400 | Malformed maps, keys outside `itemKeys`, wrong-action use, or non-string values |
 | `INVALID_RESULT` | 500 | Includes missing or mismatched annotation keys, applied ranges, or prefixes |
 
+### Section errors
+
+Note sections have these error codes:
+
+| Code | HTTP status | Meaning |
+| --- | --- | --- |
+| `INVALID_SECTION` | 400 | Malformed maps, keys outside `itemKeys`, wrong-action use, non-string values, or empty heading text |
+| `SECTION_NOT_FOUND` | 422 | No heading of the note has the requested text |
+| `AMBIGUOUS_SECTION` | 422 | More than one heading of the note has the requested text |
+| `BETTER_NOTES_UNAVAILABLE` | 422 | Better Notes, or its heading lookup for sections, is unavailable |
+| `INVALID_RESULT` | 500 | Includes a missing or mismatched note key or section |
+
 ### Recovery conditions
 
 If you receive `MISSING_RESULT`, import the updated three copylink actions together with the bridge.
 If the connection is refused, check the server preference, port, startup action, and profile.
 If note conversion fails, check that Better Notes is installed and compatible.
 A client timeout does not cancel an action already running; wait before retrying.
+
+After `SECTION_NOT_FOUND` or `AMBIGUOUS_SECTION`, read the note's headings as plain text and retry with one heading's exact text.
+A repeated heading cannot be linked until it is renamed.

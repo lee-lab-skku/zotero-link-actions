@@ -2,7 +2,7 @@
 
 This reference records the API contracts behind test expectations, how coverage is measured, and which boundaries need installed-environment verification.
 Unit expectations come from the supported API contracts and the repository's stated behavior, rather than copying an action's implementation into its expected result.
-The reviewed references describe Zotero 10.0.1, Actions & Tags 2.6.2, toolkit 5.2.0, and Better Notes 3.3.3.
+The reviewed references describe Zotero 10.0.1, Actions & Tags 2.6.2, toolkit 5.2.0, and Better Notes 3.3.3, with note sections reviewed against Better Notes 3.3.5.
 They are sources for the test doubles, not a claim that these installed versions have passed an end-to-end run.
 
 Repository-specific expectations include citation-key/title/item-key fallback, parent-attachment deduplication, HTML escaping, and keeping bridge requests separate from menu clipboard behavior.
@@ -36,6 +36,7 @@ These contracts govern HTTP responses, clipboard output, and Better Notes conver
 | HTTP endpoint | [`Zotero.Server`](https://github.com/zotero/zotero/blob/10.0.1/chrome/content/zotero/xpcom/server/server.js) supplies lowercase/case-insensitive headers and accepts an async one-argument endpoint returning `[status, contentType, body]`. | Endpoint doubles supply decoded requests and lowercase headers. Authentication, validation, malformed results, concurrent calls and bridge replacement are tested without opening sockets. |
 | Clipboard | [`ClipboardHelper`](https://github.com/windingwind/zotero-plugin-toolkit/blob/v5.2.0/src/helpers/clipboard.ts) accepts separate text and HTML flavors and exposes `copy()`; it maps requested `text/unicode` to `text/plain` internally. | Doubles record the requested text/HTML before copying. They check escaping and complete output, not the operating system's clipboard representation. |
 | Better Notes | [`note2link`](https://github.com/windingwind/zotero-better-notes/blob/v3.3.3/src/utils/convert.ts) delegates to [`getNoteLink`](https://github.com/windingwind/zotero-better-notes/blob/v3.3.3/src/utils/link.ts). Note links use Better Notes' own library conventions. | The converter supplies an opaque URI which copyNoteLink preserves and escapes in HTML. Tests do not reconstruct note URIs using Zotero selection-link group rules. Missing/failing converters do not produce clipboard writes or partial bridge success. |
+| Better Notes sections | [`getNoteLink`](https://github.com/windingwind/zotero-better-notes/blob/v3.3.5/src/utils/link.ts) adds `section=` for a `sectionName` option, and [`scrollToSection`](https://github.com/windingwind/zotero-better-notes/blob/v3.3.5/src/utils/editor.ts) opens the first heading from [`getNoteTreeFlattened`](https://github.com/windingwind/zotero-better-notes/blob/v3.3.5/src/utils/note.ts), exposed as `api.note`, whose trimmed plain-text name equals the trimmed section. | The double returns a section URI only for a `sectionName` option and supplies heading names. Requests reject missing and repeated headings, menu calls pass no options, and section results need matching metadata. |
 
 ## Coverage interpretation
 

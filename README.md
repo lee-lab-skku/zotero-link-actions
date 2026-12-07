@@ -50,7 +50,7 @@ The page uses Zotero's annotation page label when available, otherwise the one-b
 
 Agent Link Bridge starts with Zotero and serves the copylink actions to authenticated local clients at `POST /action-links`.
 It returns the same links as the menu commands without changing the clipboard or UI selection.
-Bridge clients can also select [annotation word ranges](skills/zot-jot/references/api.md#annotation-word-ranges) or add [annotation prefixes](skills/zot-jot/references/api.md#annotation-prefixes) with an automatic separator.
+Bridge clients can also select [annotation word ranges](skills/zot-jot/references/api.md#annotation-word-ranges), add [annotation prefixes](skills/zot-jot/references/api.md#annotation-prefixes) with an automatic separator, or link a note at one of its [sections](skills/zot-jot/references/api.md#note-sections).
 
 [Agent link setup](docs/agent-links.md) covers profile authentication, client configuration, skill installation, and troubleshooting.
 The installable [zot-jot skill](skills/zot-jot/SKILL.md) guides agents through target selection, requests, result validation, and failures.

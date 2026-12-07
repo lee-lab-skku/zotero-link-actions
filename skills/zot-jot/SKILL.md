@@ -51,11 +51,13 @@ Then request and validate links as follows:
 1. For custom text before an annotation label, use `prefixes` keyed by annotation key.
    Supply plain text without a separator; surrounding whitespace is trimmed and a nonempty prefix is followed by an automatic ` — ` separator.
    Area/image annotations without text use a page label, so a prefix can describe the referenced figure or region without changing the annotation.
+1. For a link to a heading inside a note, use `sections` keyed by note key, with the heading's exact plain text as displayed.
+   A missing or repeated heading fails rather than linking the whole note.
 1. Send authenticated JSON to `POST /action-links` at the configured address, following the execution environment's network and approval rules.
    Keep requests sequential and inspect both the HTTP result and response body.
    A batch is all-or-error, with no partial links or request queue.
-1. For explicit prefixes, verify each returned `itemKey` and `prefix` against the requested key and trimmed text.
-   Missing or mismatched metadata does not confirm prefix support.
+1. For explicit prefixes or sections, verify each returned `itemKey` and `prefix` or `section` against the requested key and trimmed text.
+   Missing or mismatched metadata does not confirm prefix or section support.
 1. For explicit annotation ranges, verify the returned `itemKey` and applied `wordRange` against each request before using the link.
    An omitted `end` must resolve to `totalWords`.
    HTTP 200 is insufficient because old bridges can ignore range fields; missing or mismatched metadata must not be presented as the requested passage.
@@ -71,8 +73,8 @@ Then request and validate links as follows:
 
 ## Handle failures
 
-Use the API reference to distinguish connection, authentication, scope, target, range, dependency, and busy errors.
-Report unsupported ranges or prefixes, or invalid applied metadata, rather than silently falling back to the default annotation preview.
+Use the API reference to distinguish connection, authentication, scope, target, range, section, dependency, and busy errors.
+Report unsupported ranges, prefixes, or sections, or invalid applied metadata, rather than silently falling back to the default annotation preview or a whole-note link.
 
 A timeout does not cancel the running action; wait before retrying, and retry only after the relevant condition changes or a busy request finishes.
 Do not repeatedly probe a missing or disabled bridge, or expand a link request into installation or open-ended diagnosis.

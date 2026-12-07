@@ -50,6 +50,20 @@ test('HTTP client receives the endpoint JSON contract through a real socket with
     assert.equal(areaLink.html, `<a href="${areaLink.uri}">Figure &lt;3&gt; — p. iv (Smith26)</a>`);
     assert.equal(areaLink.uri, link.uri);
     assert.deepEqual(areaLink.wordRange, { start: 0, end: 0, totalWords: 0 });
+    env.Zotero.BetterNotes.api.note = { getNoteTreeFlattened: async () => [{ model: { name: 'A <b> & c' } }] };
+    env.Zotero.BetterNotes.api.convert.note2link = async (target, options) => 'zotero://note/u/' + target.key
+        + '/' + (options ? '?section=' + encodeURIComponent(options.sectionName) : '');
+    const sectioned = await request({ ...selection, action: 'copyNoteLink', itemKeys: ['NOTE0001'],
+        sections: { NOTE0001: ' A <b> & c ' } });
+    assert.equal(sectioned.status, 200);
+    const noteLink = (await sectioned.json()).links[0];
+    assert.equal(noteLink.uri, 'zotero://note/u/NOTE0001/?section=A%20%3Cb%3E%20%26%20c');
+    assert.equal(noteLink.section, 'A <b> & c');
+    assert.equal(noteLink.html, `<a href="${noteLink.uri.replace(/&/g, '&amp;')}">A &lt;b&gt; &amp; c — Title &lt; &amp; &gt; (Smith26)</a>`);
+    const missing = await request({ ...selection, action: 'copyNoteLink', itemKeys: ['NOTE0001'],
+        sections: { NOTE0001: 'Other' } });
+    assert.equal(missing.status, 422);
+    assert.equal((await missing.json()).error.code, 'SECTION_NOT_FOUND');
     assert.equal((await request(selection)).status, 200);
     assert.deepEqual(env.copied, []);
 });
