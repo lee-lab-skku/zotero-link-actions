@@ -51,6 +51,7 @@ Test in a disposable Zotero 10 profile with compatible Actions & Tags and option
 
 1. Import the generated YAML and verify menu actions and startup events.
 1. Copy links from a single collection, mixed collection/search selection, multiple libraries, and a reader; include standalone attachments and notes.
+   Use a reader both in a tab and in its own window.
 1. Verify authenticated bridge requests and returned links using the [disposable profile fixture](integration/zotero/README.md).
    Open returned URIs and check shared-library targets manually.
    With Better Notes, open a returned section link from the item pane and from a Better Notes tab, and check that it reaches its heading.

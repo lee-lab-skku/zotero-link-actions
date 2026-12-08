@@ -23,6 +23,10 @@ Version `2.4.2` describes changes from that baseline, and each later version des
   Agent Link Bridge requests name targets with `collectionKeys` and `searchKeys` in place of `itemKeys`, and responses return each `collectionKey` or `searchKey`.
   These links require the updated bridge, selection action, and `zot-jot` skill.
 
+### Fixed
+
+- Copy Selection Link run from a reader in its own window no longer scopes its link to the collection selected in the main window; it links the item in its library, as from a reader tab.
+
 ## [4.0.0] &mdash; 2026-11-19
 
 ### Added
