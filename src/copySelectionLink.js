@@ -59,7 +59,11 @@ try {
         const tabs = Zotero.getMainWindow()?.Zotero_Tabs;
         const inLibrary = pane && tabs?.selectedType === 'library';
         // Reader menus pass the reader's attachment, which the library's item selection need not hold.
-        const selectedIDs = inLibrary && pane.getSelectedItems ? new Set(pane.getSelectedItems(true)) : null;
+        // The selected rows are read as objects, keeping only items, as the pane's item getter does:
+        // Actions & Tags opens a modal warning when it saves or imports a script that names that getter.
+        const selectedIDs = inLibrary && pane.getSelectedObjects
+            ? new Set(pane.getSelectedObjects().filter(object => object?.objectType === 'item').map(object => object.id))
+            : null;
         // The collection-tree menu passes its first selected collection, or for other rows every item
         // of their library, instead of the selected items. No argument names the menu, so a call whose
         // items equal the item selection is taken as an item-menu call.

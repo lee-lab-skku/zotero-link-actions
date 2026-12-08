@@ -10,12 +10,13 @@ Repository-specific expectations include citation-key/title/item-key fallback, p
 
 ## Action execution
 
-These contracts govern injected arguments, dispatch, and persisted metadata:
+These contracts govern injected arguments, dispatch, saving, and persisted metadata:
 
 | Boundary | Source-backed contract | Local assertion |
 | --- | --- | --- |
 | A&T execution | [`applyAction`](https://github.com/windingwind/zotero-actions-tags/blob/v2.6.2/src/utils/actions.ts) injects `item`, `items`, `collection` for ordinary actions, only `window` for events 9/10, and no item/window arguments for event 8; `require` and `triggerType` are always provided. | The shared runner uses the persisted event. Independent runner fixtures check absent startup globals, window ownership and item/selection defaults. |
 | A&T dispatch | [`dispatchActionByKey`](https://github.com/windingwind/zotero-actions-tags/blob/v2.6.2/src/modules/dispatch.ts) awaits safe execution and drops the action body's return value. Script exceptions are logged by A&T. | The bridge mock drops returns and catches script failures. Direct body tests assert propagation to this boundary; the bridge must receive an explicit result or report failure. |
+| A&T saving | [`updateAction`](https://github.com/windingwind/zotero-actions-tags/blob/v2.6.2/src/utils/actions.ts) opens a modal alert on the main window when a script contains `getSelectedItems`, and [backup import](https://github.com/windingwind/zotero-actions-tags/blob/v2.6.2/src/modules/backup.ts) saves each action through it. | A unit test checks that no action source contains that text. Copy Selection Link reads the pane's selected objects and keeps items, as the pane's item getter does. |
 | Action metadata | A&T's [`ActionData` and enums](https://github.com/windingwind/zotero-actions-tags/blob/v2.6.2/src/utils/actions.ts) persist numeric event/operation values; operations are 0 through 5. | Build validation rejects non-integers, YAML booleans, negative values and unsupported operations before publishing/writing a backup. |
 
 ## Link targets

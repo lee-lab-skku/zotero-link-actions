@@ -23,10 +23,9 @@ function linkEnvironment(collections = [], rows = collections, selectedItems = n
             getSelectedCollection: () => assert.fail('Removed singular API used'),
             getSelectedCollections: () => collections,
             getCollectionTreeRows: () => rows,
-            ...(selectedItems ? { getSelectedItems: asIDs => {
-                assert.equal(asIDs, true);
-                return selectedItems;
-            } } : {}),
+            // Item IDs stand for selected items; other entries are selected objects as given.
+            ...(selectedItems ? { getSelectedObjects: () => selectedItems.map(entry =>
+                typeof entry === 'object' ? entry : { id: entry, objectType: 'item' }) } : {}),
         }),
         ActionsTags: { api: { utils: { ClipboardHelper } } },
     };
@@ -41,6 +40,12 @@ function linkItem(overrides = {}) {
 test('all action sources compile as Actions & Tags async function bodies', () => {
     for (const name of fs.readdirSync(sourceDir).filter(name => name.endsWith('.js')))
         new vm.Script(`(async function(item, items, collection, require) {${fs.readFileSync(path.join(sourceDir, name), 'utf8')}\n})`);
+});
+
+test('action sources avoid the text that makes Actions & Tags warn on saving and importing', () => {
+    // A&T 2.6.2 updateAction opens a modal alert for any script containing this text.
+    for (const name of fs.readdirSync(sourceDir).filter(name => name.endsWith('.js')))
+        assert.ok(!fs.readFileSync(path.join(sourceDir, name), 'utf8').includes('getSelectedItems'), name);
 });
 
 test('selection links support Z10 single, multiple, and mixed collection rows', async () => {
@@ -96,8 +101,9 @@ test('the collection-tree menu links selected collections with their paths and s
         ['text/html', '<a href="zotero://select/library/collections/CHILD001">Top &amp; &lt;A&gt; / Child &quot;B&quot;</a><br><a href="zotero://select/groups/100/searches/SEARCH01">Recent / 2026</a>'],
         ['copy'],
     ]);
-    // Saved-search rows pass no collection, only every item of their library.
-    const searches = linkEnvironment([], [treeRow(search, true)], [1]);
+    // Saved-search rows pass no collection, only every item of their library. A collection selected
+    // in the trash does not share the item ID space, so its ID does not count as a selected item.
+    const searches = linkEnvironment([], [treeRow(search, true)], [1, { id: 2, objectType: 'collection' }]);
     await run('copySelectionLink', searches, { items: [linkItem(), linkItem({ id: 2 })] });
     assert.equal(searches.copied[0][1], 'zotero://select/groups/100/searches/SEARCH01');
 });
