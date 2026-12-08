@@ -38,6 +38,7 @@ function environment() {
         addText(text, type) { copied.push([type, text]); }
         copy() { copied.push('copy'); }
     }
+    const mainWindow = { Zotero_Tabs: { selectedType: 'library' } };
     const Zotero = {
         Prefs: { get: key => prefs.get(key), set: (key, value) => prefs.set(key, value) },
         Server: { Endpoints: {} }, Libraries: { userLibraryID: 7, get: library },
@@ -55,7 +56,7 @@ function environment() {
         },
         Searches: { getByLibraryAndKey: (id, key) => id === search.libraryID && key === search.key ? search : false },
         getActiveZoteroPane: () => ({ getSelectedCollections: () => [collection], getCollectionTreeRows: () => [collection] }),
-        getMainWindow: () => ({ Zotero_Tabs: { selectedType: 'library' } }),
+        getMainWindow: () => mainWindow,
         BetterNotes: { api: { convert: { note2link: target => 'zotero://note/u/' + target.key + '/' } } },
         addShutdownListener: callback => shutdown.push(callback),
         logError: error => errors.push(error),
@@ -74,7 +75,8 @@ function environment() {
             },
         } } },
     };
-    const env = { Zotero, Services: { uuid: { generateUUID: () => '{00112233-4455-6677-8899-aabbccddeeff}' } },
+    const env = { Zotero, Services: { uuid: { generateUUID: () => '{00112233-4455-6677-8899-aabbccddeeff}' },
+        wm: { getMostRecentWindow: () => mainWindow } },
         actions, targets, collection, collections, search, copied, calls, errors, prefs, shutdown };
     return env;
 }

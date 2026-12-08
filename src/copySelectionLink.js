@@ -6,6 +6,7 @@
 // @see https://github.com/windingwind/zotero-actions-tags/discussions/115
 
 const Zotero = require('Zotero');
+const Services = require('Services');
 
 const sink = Zotero.ActionLinkBridge?.capture('copySelectionLink', item, items, collection,
     typeof triggerType === 'undefined' ? null : triggerType);
@@ -56,8 +57,11 @@ try {
     let selectedCollection = collection || null;
     if (!sink) {
         const pane = Zotero.getActiveZoteroPane();
-        const tabs = Zotero.getMainWindow()?.Zotero_Tabs;
-        const inLibrary = pane && tabs?.selectedType === 'library';
+        const mainWindow = Zotero.getMainWindow();
+        // A reader in its own window passes its attachment or selected annotations while the main window
+        // can still show the library, so the library's selection applies only when the main window is in front.
+        const inLibrary = pane && mainWindow?.Zotero_Tabs?.selectedType === 'library'
+            && Services.wm.getMostRecentWindow(null) === mainWindow;
         // Reader menus pass the reader's attachment, which the library's item selection need not hold.
         // The selected rows are read as objects, keeping only items, as the pane's item getter does:
         // Actions & Tags opens a modal warning when it saves or imports a script that names that getter.

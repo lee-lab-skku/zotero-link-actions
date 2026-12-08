@@ -16,9 +16,10 @@ function linkEnvironment(collections = [], rows = collections, selectedItems = n
         addText(text, type) { copied.push([type, text]); }
         copy() { copied.push(['copy']); }
     }
+    const mainWindow = { Zotero_Tabs: { selectedType: 'library' } };
     const Zotero = {
         Libraries: { get: id => id === 7 ? { libraryType: 'user' } : { libraryType: 'group', groupID: 100 } },
-        getMainWindow: () => ({ Zotero_Tabs: { selectedType: 'library' } }),
+        getMainWindow: () => mainWindow,
         getActiveZoteroPane: () => ({
             getSelectedCollection: () => assert.fail('Removed singular API used'),
             getSelectedCollections: () => collections,
@@ -29,7 +30,9 @@ function linkEnvironment(collections = [], rows = collections, selectedItems = n
         }),
         ActionsTags: { api: { utils: { ClipboardHelper } } },
     };
-    return { Zotero, copied };
+    // The main window is in front unless a test brings another window forward.
+    const Services = { wm: { getMostRecentWindow: () => mainWindow } };
+    return { Zotero, Services, copied };
 }
 function linkItem(overrides = {}) {
     return { id: 1, key: 'ITEM', libraryID: 7, isAttachment: () => false,
@@ -125,6 +128,16 @@ test('the collection-tree menu copies nothing when a selected row has no link of
     reader.Zotero.getMainWindow = () => ({ Zotero_Tabs: { selectedType: 'reader' } });
     await run('copySelectionLink', reader, { items: [linkItem()] });
     assert.equal(reader.copied[0][1], 'zotero://select/library/items/ITEM');
+    // A reader in its own window passes its attachment while the main window shows the library
+    // with the parent selected; the library's rows neither replace nor scope the item link.
+    const parent = linkItem();
+    const attachment = linkItem({ id: 2, key: 'FILE', isAttachment: () => true, parentItem: parent });
+    for (const [collections, rows] of [[[], [library]], [[collection], [treeRow(collection)]]]) {
+        const window = linkEnvironment(collections, rows, [1]);
+        window.Services.wm.getMostRecentWindow = () => ({ document: {} });
+        assert.equal(await run('copySelectionLink', window, { items: [attachment] }), 'Copied Zotero selection link to clipboard.');
+        assert.equal(window.copied[0][1], 'zotero://select/library/items/ITEM');
+    }
 });
 
 test('PDF links reject other item types and malformed page positions', async () => {
