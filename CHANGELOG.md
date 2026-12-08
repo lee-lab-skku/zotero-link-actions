@@ -11,6 +11,8 @@ Version `2.4.2` describes changes from that baseline, and each later version des
 
 ## [Unreleased]
 
+## [4.1.0-rc.1] &mdash; 2026-12-08
+
 ### Added
 
 - **Note section links** for Agent Link Bridge requests, through a heading per note for `copyNoteLink`, with applied section metadata in responses.
@@ -297,7 +299,8 @@ Version `2.4.2` describes changes from that baseline, and each later version des
 - YAML backup generation and tag-triggered release builds.
 - Optional `/unread` tagging actions, disabled by default.
 
-[Unreleased]: https://github.com/lee-lab-skku/zotero-link-actions/compare/v4.0.0...HEAD
+[Unreleased]: https://github.com/lee-lab-skku/zotero-link-actions/compare/v4.1.0-rc.1...HEAD
+[4.1.0-rc.1]: https://github.com/lee-lab-skku/zotero-link-actions/compare/v4.0.0...v4.1.0-rc.1
 [4.0.0]: https://github.com/lee-lab-skku/zotero-link-actions/compare/v4.0.0-rc.1...v4.0.0
 [4.0.0-rc.1]: https://github.com/lee-lab-skku/zotero-link-actions/compare/v4.0.0-beta.1...v4.0.0-rc.1
 [4.0.0-beta.1]: https://github.com/lee-lab-skku/zotero-link-actions/compare/v3.0.0...v4.0.0-beta.1
