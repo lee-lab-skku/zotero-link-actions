@@ -39,7 +39,9 @@ async function runTrial() {
         child.libraryID = item.libraryID;
         child.name = 'Child <&>';
         child.parentID = collection.id;
-        await child.saveTx();
+        // Under Xvfb a notifier observer never returns from this subcollection's add event, which
+        // stalls the save. The bridge reads data objects, so the save skips notifying the UI.
+        await child.saveTx({ skipNotifier: true });
         const search = new Zotero.Search();
         search.libraryID = item.libraryID;
         search.name = 'Search <&>';

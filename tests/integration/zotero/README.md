@@ -28,6 +28,7 @@ The fixture checks these behaviors:
 - **HTTP and lifecycle**: Authenticated localhost requests, error responses, and bridge replacement/disposal.
 
 Better Notes is omitted from the current automated checks, so the missing-dependency response is checked for note and section requests.
+The fixture saves its subcollection without notifying the UI, because under Xvfb a notifier observer never returns from that save.
 YAML import dialogs, clipboard behavior, reader UI, shared libraries, sync, and Better Notes conversion remain outside the current automated checks.
 
 ### Artifacts and failures
