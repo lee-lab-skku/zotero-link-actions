@@ -15,9 +15,11 @@ Respect the user's library scope and citation policy; this skill does not choose
 Resolve identifiers and the matching Zotero profile before requesting links:
 
 1. Use verified library scope and target keys supplied by the task or already available context.
-   If these identifiers are missing, resolve them through available means or ask for the missing information before requesting links.
-   Do not infer an item key from a title or citation key.
    With known identifiers, an authenticated HTTP client is sufficient; no dedicated Zotero CLI or MCP server is required.
+   - **Missing identifiers**: The bridge looks nothing up, so resolve them with a Zotero library-access tool, or ask for them before requesting links.
+     Such a tool finds the keys of items, collections, and saved searches, and the web ID of a group library.
+     It also reads the annotation text and note headings that word ranges and sections need.
+     Do not infer an item key from a title or citation key.
 1. Choose the action for the requested link:
 
    | Requested link | Action |

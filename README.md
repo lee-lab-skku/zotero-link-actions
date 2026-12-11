@@ -57,6 +57,10 @@ It returns the same links as the menu commands without changing the clipboard or
 Bridge clients can also select [annotation word ranges](skills/zot-jot/references/api.md#annotation-word-ranges), add [annotation prefixes](skills/zot-jot/references/api.md#annotation-prefixes) with an automatic separator, or link a note at one of its [sections](skills/zot-jot/references/api.md#note-sections).
 They can also [link collections and saved searches](skills/zot-jot/references/api.md#collection-and-saved-search-links) themselves.
 
+The bridge only generates links and looks nothing up, so clients supply their targets' keys and library.
+Word ranges and sections also need the annotation text and the note's headings.
+A Zotero library-access tool provides them; for example, `zotero-cli` from [zotero-mcp](https://github.com/54yyyu/zotero-mcp) searches items, lists collections and libraries, and reads annotations and notes.
+
 [Agent link setup](docs/agent-links.md) covers profile authentication, client configuration, skill installation, and troubleshooting.
 The installable [zot-jot skill](skills/zot-jot/SKILL.md) guides agents through target selection, requests, result validation, and failures.
 
