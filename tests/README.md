@@ -57,3 +57,5 @@ Test in a disposable Zotero 10 profile with compatible Actions & Tags and option
    With Better Notes, open a returned section link from the item pane and from a Better Notes tab, and check that it reaches its heading.
 1. From the collection menu, copy links for one and several collections and saved searches, including a subcollection and an empty collection, and open them.
    Check that a selection with a library, Unfiled Items, or another row without a link of its own copies nothing.
+   Repeat for a saved search and the library row while the item list selects every item of the library, and in an empty library.
+   Check that the item menu still copies item links in those states and copies a link for a selected feed item.

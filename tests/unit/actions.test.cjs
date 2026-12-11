@@ -16,8 +16,12 @@ function linkEnvironment(collections = [], rows = collections, selectedItems = n
         addText(text, type) { copied.push([type, text]); }
         copy() { copied.push(['copy']); }
     }
-    const mainWindow = { Zotero_Tabs: { selectedType: 'library' } };
+    // Nothing in the main window has focus unless a test focuses one of its trees.
+    const mainWindow = { Zotero_Tabs: { selectedType: 'library' }, document: { activeElement: null } };
+    // Zotero's FeedItem extends Item, and the pane keeps selected objects that are Item instances.
+    class Item {}
     const Zotero = {
+        Item,
         Libraries: { get: id => id === 7 ? { libraryType: 'user' } : { libraryType: 'group', groupID: 100 } },
         getMainWindow: () => mainWindow,
         getActiveZoteroPane: () => ({
@@ -26,13 +30,17 @@ function linkEnvironment(collections = [], rows = collections, selectedItems = n
             getCollectionTreeRows: () => rows,
             // Item IDs stand for selected items; other entries are selected objects as given.
             ...(selectedItems ? { getSelectedObjects: () => selectedItems.map(entry =>
-                typeof entry === 'object' ? entry : { id: entry, objectType: 'item' }) } : {}),
+                typeof entry === 'object' ? entry : Object.assign(new Item(), { id: entry, objectType: 'item' })) } : {}),
         }),
         ActionsTags: { api: { utils: { ClipboardHelper } } },
     };
     // The main window is in front unless a test brings another window forward.
     const Services = { wm: { getMostRecentWindow: () => mainWindow } };
-    return { Zotero, Services, copied };
+    // Opening a context menu focuses the tree it belongs to.
+    const focus = tree => {
+        mainWindow.document.activeElement = { closest: selector => selector === `#zotero-${tree}-tree` ? {} : null };
+    };
+    return { Zotero, Services, copied, focus };
 }
 function linkItem(overrides = {}) {
     return { id: 1, key: 'ITEM', libraryID: 7, isAttachment: () => false,
@@ -97,7 +105,7 @@ test('the collection-tree menu links selected collections with their paths and s
     const env = linkEnvironment([child], [treeRow(child), treeRow(search, true)], []);
     env.Zotero.Collections = { get: id => [top, child].find(entry => entry.id === id) || false };
     // An empty collection passes no items, and A&T passes only the first selected collection.
-    const message = await run('copySelectionLink', env, { collection: child, items: [] });
+    const message = await run('copySelectionLink', env, { collection: child, items: [], triggerType: 'menu' });
     assert.equal(message, 'Copied Zotero collection or saved search link to clipboard.');
     assert.deepEqual(env.copied, [
         ['text/unicode', 'zotero://select/library/collections/CHILD001\nzotero://select/groups/100/searches/SEARCH01'],
@@ -107,8 +115,57 @@ test('the collection-tree menu links selected collections with their paths and s
     // Saved-search rows pass no collection, only every item of their library. A collection selected
     // in the trash does not share the item ID space, so its ID does not count as a selected item.
     const searches = linkEnvironment([], [treeRow(search, true)], [1, { id: 2, objectType: 'collection' }]);
-    await run('copySelectionLink', searches, { items: [linkItem(), linkItem({ id: 2 })] });
+    await run('copySelectionLink', searches, { items: [linkItem(), linkItem({ id: 2 })], triggerType: 'menu' });
     assert.equal(searches.copied[0][1], 'zotero://select/groups/100/searches/SEARCH01');
+});
+
+test('the focused collection tree marks its menu when the arguments match an item-menu call', async () => {
+    const search = { id: 3, key: 'SEARCH01', libraryID: 7, name: 'Recent' };
+    const library = { ref: { libraryID: 7 }, isCollection: () => false, isSearch: () => false };
+    // A library holding only the selected item passes that item from a saved search or the library row.
+    const fromSearch = linkEnvironment([], [treeRow(search, true)], [1]);
+    fromSearch.focus('collections');
+    assert.equal(await run('copySelectionLink', fromSearch, { items: [linkItem()], triggerType: 'menu' }),
+        'Copied Zotero collection or saved search link to clipboard.');
+    assert.equal(fromSearch.copied[0][1], 'zotero://select/library/searches/SEARCH01');
+    const fromLibrary = linkEnvironment([], [library], [1]);
+    fromLibrary.focus('collections');
+    assert.equal(await run('copySelectionLink', fromLibrary, { items: [linkItem()], triggerType: 'menu' }),
+        'Select only collections or saved searches to copy their links.');
+    assert.deepEqual(fromLibrary.copied, []);
+    // An empty library passes no items, yet its saved search has a link of its own.
+    const empty = linkEnvironment([], [treeRow(search, true)], []);
+    empty.focus('collections');
+    await run('copySelectionLink', empty, { items: [], triggerType: 'menu' });
+    assert.equal(empty.copied[0][1], 'zotero://select/library/searches/SEARCH01');
+    // The same arguments from the item menu, whose tree has focus, link the selected item.
+    const fromItems = linkEnvironment([], [treeRow(search, true)], [1]);
+    fromItems.focus('items');
+    await run('copySelectionLink', fromItems, { items: [linkItem()], triggerType: 'menu' });
+    assert.equal(fromItems.copied[0][1], 'zotero://select/library/items/ITEM');
+});
+
+test('selected feed items count as the item selection, as the pane\'s item getter keeps them', async () => {
+    const library = { ref: { libraryID: 7 }, isCollection: () => false, isSearch: () => false };
+    const env = linkEnvironment([], [library], []);
+    const feedItem = Object.assign(new env.Zotero.Item(), { id: 1, objectType: 'feedItem' });
+    env.Zotero.getActiveZoteroPane = () => ({ getSelectedObjects: () => [feedItem],
+        getSelectedCollections: () => [], getCollectionTreeRows: () => [library] });
+    assert.equal(await run('copySelectionLink', env, { items: [linkItem()], triggerType: 'menu' }),
+        'Copied Zotero selection link to clipboard.');
+    assert.equal(env.copied[0][1], 'zotero://select/library/items/ITEM');
+});
+
+test('calls other than menus keep the collection they name for their item links', async () => {
+    const named = { id: 3, key: 'NAMED001', libraryID: 7 };
+    const shown = { id: 4, key: 'SHOWN001', libraryID: 7, name: 'Shown', parentID: false };
+    for (const triggerType of [undefined, 'unknown']) {
+        const env = linkEnvironment([shown], [treeRow(shown)], [1]);
+        env.focus('collections');
+        assert.equal(await run('copySelectionLink', env, { items: [linkItem({ getCollections: () => [3, 4] })],
+            collection: named, triggerType }), 'Copied Zotero selection link to clipboard.');
+        assert.equal(env.copied[0][1], 'zotero://select/library/collections/NAMED001/items/ITEM');
+    }
 });
 
 test('the collection-tree menu copies nothing when a selected row has no link of its own', async () => {
@@ -116,17 +173,17 @@ test('the collection-tree menu copies nothing when a selected row has no link of
     const library = { ref: { libraryID: 7 }, isCollection: () => false, isSearch: () => false };
     for (const rows of [[library], [treeRow(collection), library], []]) {
         const env = linkEnvironment([], rows, [1]);
-        assert.equal(await run('copySelectionLink', env, { items: [linkItem(), linkItem({ id: 2 })] }),
+        assert.equal(await run('copySelectionLink', env, { items: [linkItem(), linkItem({ id: 2 })], triggerType: 'menu' }),
             'Select only collections or saved searches to copy their links.');
         assert.deepEqual(env.copied, []);
     }
     // The item menu passes exactly the selected items, and reader menus the reader's attachment.
     const env = linkEnvironment([], [library], [1]);
-    assert.equal(await run('copySelectionLink', env, { items: [linkItem()] }), 'Copied Zotero selection link to clipboard.');
+    assert.equal(await run('copySelectionLink', env, { items: [linkItem()], triggerType: 'menu' }), 'Copied Zotero selection link to clipboard.');
     assert.equal(env.copied[0][1], 'zotero://select/library/items/ITEM');
     const reader = linkEnvironment([], [library], []);
     reader.Zotero.getMainWindow = () => ({ Zotero_Tabs: { selectedType: 'reader' } });
-    await run('copySelectionLink', reader, { items: [linkItem()] });
+    await run('copySelectionLink', reader, { items: [linkItem()], triggerType: 'menu' });
     assert.equal(reader.copied[0][1], 'zotero://select/library/items/ITEM');
     // A reader in its own window passes its attachment while the main window shows the library
     // with the parent selected; the library's rows neither replace nor scope the item link.
@@ -135,7 +192,7 @@ test('the collection-tree menu copies nothing when a selected row has no link of
     for (const [collections, rows] of [[[], [library]], [[collection], [treeRow(collection)]]]) {
         const window = linkEnvironment(collections, rows, [1]);
         window.Services.wm.getMostRecentWindow = () => ({ document: {} });
-        assert.equal(await run('copySelectionLink', window, { items: [attachment] }), 'Copied Zotero selection link to clipboard.');
+        assert.equal(await run('copySelectionLink', window, { items: [attachment], triggerType: 'menu' }), 'Copied Zotero selection link to clipboard.');
         assert.equal(window.copied[0][1], 'zotero://select/library/items/ITEM');
     }
 });

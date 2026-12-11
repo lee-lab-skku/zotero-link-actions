@@ -8,8 +8,8 @@
 const Zotero = require('Zotero');
 const Services = require('Services');
 
-const sink = Zotero.ActionLinkBridge?.capture('copySelectionLink', item, items, collection,
-    typeof triggerType === 'undefined' ? null : triggerType);
+const trigger = typeof triggerType === 'undefined' ? null : triggerType;
+const sink = Zotero.ActionLinkBridge?.capture('copySelectionLink', item, items, collection, trigger);
 
 try {
 
@@ -62,16 +62,25 @@ try {
         // can still show the library, so the library's selection applies only when the main window is in front.
         const inLibrary = pane && mainWindow?.Zotero_Tabs?.selectedType === 'library'
             && Services.wm.getMostRecentWindow(null) === mainWindow;
-        // Reader menus pass the reader's attachment, which the library's item selection need not hold.
-        // The selected rows are read as objects, keeping only items, as the pane's item getter does:
-        // Actions & Tags opens a modal warning when it saves or imports a script that names that getter.
-        const selectedIDs = inLibrary && pane.getSelectedObjects
-            ? new Set(pane.getSelectedObjects().filter(object => object?.objectType === 'item').map(object => object.id))
-            : null;
         // The collection-tree menu passes its first selected collection, or for other rows every item
-        // of their library, instead of the selected items. No argument names the menu, so a call whose
-        // items equal the item selection is taken as an item-menu call.
-        if (collection || (selectedIDs && items?.some(entry => !selectedIDs.has(entry.id)))) {
+        // of their library, and the item menu exactly the selected items. No argument names the menu,
+        // and a row whose library holds only the selected items, or no items, passes what an item-menu
+        // call could. Opening either menu focuses its tree, so the focused tree decides those calls.
+        function fromCollectionTree() {
+            if (mainWindow.document?.activeElement?.closest?.('#zotero-collections-tree'))
+                return true;
+            if (!pane.getSelectedObjects)
+                return false;
+            // Items outside the item selection also mark the collection-tree menu. The selected rows are
+            // read as objects, keeping items and feed items with the pane's own test: Actions & Tags opens
+            // a modal warning when it saves or imports a script that names the pane's item getter.
+            const selectedIDs = new Set(pane.getSelectedObjects()
+                .filter(object => object instanceof Zotero.Item).map(object => object.id));
+            return !!items?.some(entry => !selectedIDs.has(entry.id));
+        }
+        // Only menus pass the menu trigger. Other callers, such as scripts dispatching the action,
+        // name the collection that scopes their item links, which the library's selection does not replace.
+        if (trigger === 'menu' && (collection || (inLibrary && fromCollectionTree()))) {
             let targets = [[collection, 'collections']];
             if (inLibrary) {
                 const rows = pane.getCollectionTreeRows();
@@ -82,7 +91,7 @@ try {
             return copy(targets.map(([target, kind]) => treeLink(target, kind)),
                 "Copied Zotero collection or saved search link to clipboard.");
         }
-        if (inLibrary) {
+        if (!collection && inLibrary) {
             const collections = pane.getSelectedCollections();
             const rows = pane.getCollectionTreeRows();
             if (rows.length === 1 && collections.length === 1)

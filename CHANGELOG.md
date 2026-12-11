@@ -11,6 +11,14 @@ Version `2.4.2` describes changes from that baseline, and each later version des
 
 ## [Unreleased]
 
+### Fixed
+
+- Copy Selection Link links a saved search from the collection menu, and copies nothing for a library row, even when every library item is selected.
+  A saved search in an empty library is linked as well.
+- Copy Selection Link no longer takes an item-menu call with a selected feed item for a collection-menu call.
+- Scripts that dispatch Copy Selection Link with a collection again get item links in that collection, as in 4.0.0.
+  They no longer get a link to the collection selected in the library.
+
 ## [4.1.0-rc.1] &mdash; 2026-12-08
 
 ### Added
